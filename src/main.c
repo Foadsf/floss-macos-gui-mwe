@@ -142,6 +142,7 @@ static void hero_draw(id self, SEL cmd, NSRect dirty) {
     id colors[] = {rgba(0.30, 0.28, 0.93, 1), rgba(0.56, 0.25, 0.94, 1), rgba(0.95, 0.30, 0.58, 1)};
     id grad = MSG(id, id)(MSG(id)(CLS("NSGradient"), S("alloc")), S("initWithColors:"), array(colors, 3));
     MSG(void, id, CGFloat)(grad, S("drawInBezierPath:angle:"), path, 18.0);
+    MSG(void)(grad, S("release")); /* manual retain/release: this file is plain C, no ARC */
 
     /* soft light orbs, clipped to the rounded card */
     MSG(void)(CLS("NSGraphicsContext"), S("saveGraphicsState"));
