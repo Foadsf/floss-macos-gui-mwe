@@ -51,6 +51,8 @@ The pipeline runs in a private Azure DevOps project on the free tier: 1 Microsof
 
 The acceptance stage is off by default, because the claim is about building and delivering. Tick *Consumer acceptance test* when you queue a run to get Apple's own `codesign`, `installer` and `hdiutil` checking the result.
 
+To test a release that is already published, queue a run with *releaseTag* set, for example `v1.0.0`. Only the acceptance stage runs, and it uses the files downloaded from that GitHub release: the exact bytes users get. Publishing never replaces an existing release, so queuing a tag again is safe.
+
 ## Build locally (Linux or Windows)
 
 ```sh
