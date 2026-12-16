@@ -124,6 +124,13 @@ def main() -> None:
         if not (shutil.which("mkfs.hfsplus") or shutil.which("mkfs.hfsplus", path="/usr/sbin:/sbin")):
             sys.exit("mkfs.hfsplus not found: install hfsprogs (apt-get install hfsprogs)")
         found.update(build_libdmg(spec["libdmg-hfsplus"]))
+        pylib = TOOLS / "pylib"
+        if not (pylib / "ds_store").exists():
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                            "--no-deps", "--require-hashes", "--only-binary", ":all:", "--target", str(pylib),
+                            "-r", str(ROOT / "tools" / "requirements-dmg.txt")], check=True)
+        print(f"  ds_store (Finder layout): {pylib}")
+        found["pylib"] = str(pylib)
     if args.verify_tools and h.startswith("linux"):
         found.update(build_bomutils(spec["bomutils"]))
     TOOLS.mkdir(exist_ok=True)

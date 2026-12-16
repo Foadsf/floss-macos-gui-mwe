@@ -316,8 +316,11 @@ class Build:
                 shutil.rmtree(stage)
             shutil.copytree(app, stage / app.name)
             image = self.dist / f"{self.stem}.dmg"
+            if self.tools.get("pylib"):
+                sys.path.insert(0, self.tools["pylib"])
             dmg.build_dmg(stage, self.name, image, BUILD / "dmg-work", dmg_tool, hfs_tool,
-                          volume_icon=BUILD / "art" / "AppIcon.icns")
+                          volume_icon=BUILD / "art" / "AppIcon.icns",
+                          layout_for=self.name if self.tools.get("pylib") else None)
             self.sign(image, container=True)
             self.notarize(image)
             outputs.append(image)

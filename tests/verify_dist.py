@@ -173,6 +173,7 @@ def verify_dmg(image: Path, app: str) -> None:
         root = sh(hfs_tool, raw, "ls", "/").stdout
         check(f"{app}.app" in root and "Applications" in root, "volume root holds the app and an Applications link")
         check(".VolumeIcon.icns" in root, "volume root carries the custom volume icon")
+        check(".DS_Store" in root, "volume root carries the Finder window layout (.DS_Store)")
         macos = sh(hfs_tool, raw, "ls", f"/{app}.app/Contents/MacOS").stdout
         check(app in macos and "755" in macos, f"/{app}.app/Contents/MacOS/{app} is present and executable")
 
