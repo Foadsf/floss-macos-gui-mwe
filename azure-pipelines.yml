@@ -35,6 +35,8 @@ parameters:
 variables:
   - name: PYTHON_VERSION
     value: '3.12'
+  - name: GITHUB_REPO          # public face of this project: source mirror and releases
+    value: Foadsf/floss-macos-gui-mwe
   - ${{ if parameters.developerId }}:
     - group: apple-signing   # MACOS_APP_P12_PASSWORD, MACOS_INSTALLER_P12_PASSWORD (secrets)
 
@@ -86,6 +88,28 @@ stages:
           - publish: $(Build.ArtifactStagingDirectory)/release
             artifact: macos-release
             displayName: Publish release (executables, .pkg, .dmg, SHA256SUMS)
+
+  - stage: Publish
+    displayName: Mirror source and release to GitHub
+    dependsOn: Verify
+    condition: >
+      and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'),
+          or(eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+             startsWith(variables['Build.SourceBranch'], 'refs/tags/v')))
+    jobs:
+      - job: GitHub
+        displayName: Push to github.com/$(GITHUB_REPO)
+        pool:
+          vmImage: ubuntu-24.04
+        steps:
+          - checkout: self
+            fetchDepth: 0
+          - download: current
+            artifact: macos-release
+          - script: bash ci/publish_github.sh "$(Pipeline.Workspace)/macos-release"
+            displayName: Mirror main, and on a v* tag create the GitHub release
+            env:
+              GH_TOKEN: $(GITHUB_MIRROR_TOKEN)   # secret pipeline variable; the stage skips itself without it
 
   - ${{ if parameters.macAcceptance }}:
     - stage: Acceptance

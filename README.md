@@ -44,7 +44,10 @@ Everything in `tools/` is standard-library Python, so Linux and Windows run the 
 | Build | `ubuntu-24.04` | executables + `.pkg` + `.dmg`, then verification with independent tools (`llvm-otool`, bomutils `mkbom`, GNU `cpio`, 7-Zip, libdmg) |
 | Build | `windows-2025` | executables + `.pkg`, same verification where the tools exist |
 | Verify | `ubuntu-24.04` | reproducibility gate (Linux = Windows, bit for bit), publishes the `macos-release` artifact |
+| Publish | `ubuntu-24.04` | mirrors `main` to this GitHub repository; on a `v*` tag, creates the GitHub release with the files above |
 | Acceptance *(opt-in)* | `macOS-15` | plays the **customer's** Mac: installs the `.pkg`, mounts the `.dmg`, runs every binary, renders screenshots. It never builds anything. |
+
+The pipeline runs in a private Azure DevOps project on the free tier: 1 Microsoft-hosted job, 1,800 minutes a month, about 10–15 minutes per run. It is private because Azure DevOps stopped offering public projects to organisations that had none ([Sprint 260](https://learn.microsoft.com/azure/devops/release-notes/2025/sprint-260-update)). GitHub is the public face. Publishing there needs one secret pipeline variable, `GITHUB_MIRROR_TOKEN`: a fine-grained GitHub token with *Contents: read and write* on this repository. Without it, the Publish stage skips itself.
 
 The acceptance stage is off by default, because the claim is about building and delivering. Tick *Consumer acceptance test* when you queue a run to get Apple's own `codesign`, `installer` and `hdiutil` checking the result.
 
