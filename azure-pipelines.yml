@@ -98,7 +98,7 @@ stages:
              startsWith(variables['Build.SourceBranch'], 'refs/tags/v')))
     jobs:
       - job: GitHub
-        displayName: Push to github.com/$(GITHUB_REPO)
+        displayName: Push to github.com/${{ variables.GITHUB_REPO }}
         pool:
           vmImage: ubuntu-24.04
         steps:
