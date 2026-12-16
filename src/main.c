@@ -56,6 +56,17 @@ static void sysctl_str(const char *name, char *buf, size_t cap, const char *fall
     if (sysctlbyname(name, buf, &len, NULL, 0) != 0 || len == 0) snprintf(buf, cap, "%s", fallback);
 }
 
+/* "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz" -> "Intel Core i7-8700B"; "Apple M2" is unchanged. */
+static void tidy_cpu_brand(char *s) {
+    static const char *noise[] = {"(R)", "(TM)", " CPU"};
+    char *at = strstr(s, " @ ");
+    if (at) *at = '\0';
+    for (size_t i = 0; i < sizeof noise / sizeof *noise; i++) {
+        size_t n = strlen(noise[i]);
+        for (char *p; (p = strstr(s, noise[i])) != NULL;) memmove(p, p + n, strlen(p + n) + 1);
+    }
+}
+
 __attribute__((unused)) static int running_under_rosetta(void) {
     long long translated = 0;
     return sysctl_int("sysctl.proc_translated", &translated) && translated == 1;
@@ -96,6 +107,7 @@ static void gather_facts(SystemFacts *f) {
              cstr(MSG(id)(pinfo, S("operatingSystemVersionString"))));
 
     sysctl_str("machdep.cpu.brand_string", f->cpu, sizeof f->cpu, "Unknown processor");
+    tidy_cpu_brand(f->cpu);
     long long cores = 0, mem = 0;
     sysctl_int("hw.ncpu", &cores);
     sysctl_int("hw.memsize", &mem);
@@ -384,8 +396,6 @@ static void build_window(void) {
     MSG(void, BOOL)(w, S("setTitlebarAppearsTransparent:"), YES);
     MSG(void, NSInteger)(w, S("setTitleVisibility:"), 1 /* hidden */);
     MSG(void, BOOL)(w, S("setMovableByWindowBackground:"), YES);
-    NSSize min = {760, 540};
-    MSG(void, NSSize)(w, S("setContentMinSize:"), min);
 
     id root;
     if (g.render_path) {
@@ -408,6 +418,13 @@ static void build_window(void) {
                                      S("constraintLessThanOrEqualToAnchor:constant:"),
                                      MSG(id)(root, S("bottomAnchor")), -24);
     MSG(void, BOOL)(bottom, S("setActive:"), YES);
+
+    /* Size the window to its content, so there is no dead band under the footer. */
+    MSG(void)(root, S("layoutSubtreeIfNeeded"));
+    NSSize fit = {820, 44 + rt_bounds(content).size.height + 28};
+    MSG(void, NSSize)(w, S("setContentSize:"), fit);
+    NSSize fit_min = {760, fit.height};
+    MSG(void, NSSize)(w, S("setContentMinSize:"), fit_min);
 
     MSG(void)(w, S("center"));
     if (!g.render_path) MSG(void, id)(w, S("setFrameAutosaveName:"), str("LumenMainWindow"));
