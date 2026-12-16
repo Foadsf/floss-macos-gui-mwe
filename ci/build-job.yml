@@ -1,0 +1,87 @@
+# One build lane. The same Python entry points run on Linux and Windows;
+# only the Linux lane also makes the .dmg (mkfs.hfsplus has no Windows port).
+parameters:
+  - name: name
+    type: string
+  - name: vmImage
+    type: string
+  - name: artifact
+    type: string
+  - name: developerId
+    type: boolean
+    default: false
+
+jobs:
+  - job: ${{ parameters.name }}
+    displayName: Build on ${{ parameters.name }} (${{ parameters.vmImage }})
+    pool:
+      vmImage: ${{ parameters.vmImage }}
+    variables:
+      ${{ if eq(parameters.name, 'Linux') }}:
+        BOOTSTRAP_FLAGS: --dmg --verify-tools
+        BUILD_FLAGS: --dmg
+      ${{ else }}:
+        BOOTSTRAP_FLAGS: ''
+        BUILD_FLAGS: ''
+    steps:
+      - checkout: self
+        fetchDepth: 1
+
+      - task: UsePythonVersion@0
+        inputs:
+          versionSpec: $(PYTHON_VERSION)
+        displayName: Python $(PYTHON_VERSION)
+
+      - ${{ if eq(parameters.name, 'Linux') }}:
+        - script: |
+            set -euo pipefail
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends \
+              hfsprogs cmake build-essential zlib1g-dev libbz2-dev liblzma-dev libssl-dev \
+              llvm cpio p7zip-full >/dev/null
+            echo "##vso[task.prependpath]/usr/sbin"
+          displayName: Install hfsprogs and build dependencies (apt)
+
+      - task: Cache@2
+        inputs:
+          key: 'tools | "$(Agent.OS)" | toolchain.toml'
+          path: .tools
+        displayName: Cache pinned toolchain
+
+      - script: python tools/bootstrap.py $(BOOTSTRAP_FLAGS)
+        displayName: Fetch toolchain (Zig, rcodesign, resvg) and verify SHA-256
+
+      - script: python tools/build.py --out dist/adhoc --build-number $(Build.BuildId) $(BUILD_FLAGS)
+        displayName: Compile, merge, audit, bundle, sign (ad-hoc), package
+
+      - script: python tests/verify_dist.py dist/adhoc
+        displayName: Verify artifacts with independent tools
+
+      - ${{ if parameters.developerId }}:
+        - task: DownloadSecureFile@1
+          name: appP12
+          inputs:
+            secureFile: developer_id_application.p12
+        - task: DownloadSecureFile@1
+          name: installerP12
+          inputs:
+            secureFile: developer_id_installer.p12
+        - task: DownloadSecureFile@1
+          name: notaryKey
+          inputs:
+            secureFile: notary_api_key.json
+        - script: python tools/build.py --out dist/release --build-number $(Build.BuildId) --developer-id $(BUILD_FLAGS)
+          displayName: Sign with Developer ID and notarize (rcodesign, still on ${{ parameters.name }})
+          env:
+            MACOS_APP_P12: $(appP12.secureFilePath)
+            MACOS_APP_P12_PASSWORD: $(MACOS_APP_P12_PASSWORD)
+            MACOS_INSTALLER_P12: $(installerP12.secureFilePath)
+            MACOS_INSTALLER_P12_PASSWORD: $(MACOS_INSTALLER_P12_PASSWORD)
+            MACOS_NOTARY_API_KEY: $(notaryKey.secureFilePath)
+      - ${{ else }}:
+        - script: python -c "import shutil; shutil.copytree('dist/adhoc', 'dist/release')"
+          displayName: Release = ad-hoc build
+
+      - publish: dist
+        artifact: ${{ parameters.artifact }}
+        displayName: Publish ${{ parameters.artifact }}

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px -apple-system, "Helvetica Neue", sans-serif; line-height: 1.5; margin: 4px 8px; }
+  h1 { font-size: 22px; font-weight: 700; margin: 0 0 2px; }
+  .tag { color: #8F40F0; font-weight: 600; margin: 0 0 14px; }
+  ul { padding-left: 18px; margin: 8px 0 14px; }
+  li { margin: 3px 0; }
+  .fine { color: #888; font-size: 11.5px; }
+  @media (prefers-color-scheme: dark) { .tag { color: #B07CFF; } .fine { color: #999; } }
+</style>
+</head>
+<body>
+<h1>{{APP_NAME}} {{VERSION}}</h1>
+<p class="tag">A native macOS app, built and packaged without a Mac.</p>
+<p>This installer puts <b>{{APP_NAME}}.app</b> in your Applications folder. The app is a single Universal&nbsp;2 binary: it runs natively on Apple&nbsp;Silicon and on Intel Macs.</p>
+<ul>
+  <li>Compiled on Linux and Windows build agents with Zig</li>
+  <li>Linked against nothing but <code>libSystem</code>: no Apple SDK</li>
+  <li>This very installer was assembled by plain Python, not <code>productbuild</code></li>
+</ul>
+<p class="fine">Requires macOS {{MIN_MACOS}} or later. Source code: {{SOURCE_URL}}</p>
+</body>
+</html>

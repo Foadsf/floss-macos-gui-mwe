@@ -1,0 +1,23 @@
+# Everything that makes this template *your* app lives here.
+# tools/build.py reads it; the pipelines read nothing else.
+
+[app]
+name        = "Lumen"                       # bundle name, executable name, menu title
+bundle_id   = "org.flossmacos.lumen"        # reverse-DNS, unique to your app
+version     = "1.0.0"                       # CFBundleShortVersionString; CI adds the build number
+min_macos   = "11.0"                        # LSMinimumSystemVersion and the compiler's target
+category    = "public.app-category.developer-tools"
+copyright   = "© 2026 Foad S. Farimani. MIT License."
+source_url  = "https://dev.azure.com/foadsf/floss-macos/_git/floss-macos-gui-mwe"
+
+[build]
+sources       = ["src/main.c"]
+include_dirs  = ["src"]
+cflags        = ["-std=c11", "-O2", "-Wall", "-Wextra", "-Werror"]
+architectures = ["arm64", "x86_64"]          # each becomes a thin binary; together, Universal 2
+
+[assets]
+icon                   = "assets/icon.svg"
+installer_background   = "assets/installer-background.svg"
+installer_background_dark = "assets/installer-background-dark.svg"
+installer_pages        = "packaging/installer"   # welcome.html, conclusion.html; LICENSE becomes the licence page

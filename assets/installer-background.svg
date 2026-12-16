@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="836" viewBox="0 0 1240 836">
+  <!-- macOS Installer background, light appearance. Rendered at 144 DPI: 620x418 pt, drawn bottom-left. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4D47ED"/>
+      <stop offset="0.5" stop-color="#8F40F0"/>
+      <stop offset="1" stop-color="#F24D94"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#g)" fill-opacity="0.20">
+    <path d="M200 430C232 628 290 686 488 718C290 750 232 808 200 1006C168 808 110 750 -88 718C110 686 168 628 200 430Z"/>
+    <path fill-opacity="0.75" d="M408 520C415 563 428 576 471 583C428 590 415 603 408 646C401 603 388 590 345 583C388 576 401 563 408 520Z"/>
+    <path fill-opacity="0.55" d="M90 360C95 389 103 397 132 402C103 407 95 415 90 444C85 415 77 407 48 402C77 397 85 389 90 360Z"/>
+  </g>
+</svg>

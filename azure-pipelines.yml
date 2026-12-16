@@ -1,0 +1,109 @@
+# FLOSS macOS delivery on Azure Pipelines.
+#
+# A native macOS app is compiled, signed and packaged on Linux and Windows agents
+# only: no macOS agent, no Xcode, no Apple SDK. Both hosts must produce identical
+# bytes; the Verify stage fails the run if they do not.
+#
+#   Build       Linux  -> executables (universal/arm64/x86_64) + .pkg + .dmg
+#               Windows-> executables (universal/arm64/x86_64) + .pkg
+#   Verify      Linux and Windows outputs are bit-for-bit identical -> release artifact
+#   Acceptance  (opt-in) a macOS agent plays the *customer's* Mac: installs the .pkg,
+#               mounts the .dmg, runs the app and takes screenshots. It never builds.
+
+name: $(Date:yyyyMMdd)$(Rev:.r)
+
+trigger:
+  branches:
+    include: [main]
+  tags:
+    include: ['v*']
+
+pr:
+  branches:
+    include: [main]
+
+parameters:
+  - name: macAcceptance
+    displayName: "Consumer acceptance test on a macOS agent (installs and runs the app; not part of the build)"
+    type: boolean
+    default: false
+  - name: developerId
+    displayName: "Sign with Developer ID and notarize (needs variable group 'apple-signing' and secure files)"
+    type: boolean
+    default: false
+
+variables:
+  - name: PYTHON_VERSION
+    value: '3.12'
+  - ${{ if parameters.developerId }}:
+    - group: apple-signing   # MACOS_APP_P12_PASSWORD, MACOS_INSTALLER_P12_PASSWORD (secrets)
+
+stages:
+  - stage: Build
+    displayName: Build on Linux and Windows
+    jobs:
+      - template: ci/build-job.yml
+        parameters:
+          name: Linux
+          vmImage: ubuntu-24.04
+          artifact: macos-built-on-linux
+          developerId: ${{ parameters.developerId }}
+      - template: ci/build-job.yml
+        parameters:
+          name: Windows
+          vmImage: windows-2025
+          artifact: macos-built-on-windows
+          developerId: false   # the Windows lane is the reproducibility witness; always ad-hoc
+
+  - stage: Verify
+    displayName: Reproducibility gate and release
+    dependsOn: Build
+    jobs:
+      - job: Compare
+        displayName: Linux and Windows builds are identical
+        pool:
+          vmImage: ubuntu-24.04
+        steps:
+          - checkout: self
+            fetchDepth: 1
+          - download: current
+            artifact: macos-built-on-linux
+          - download: current
+            artifact: macos-built-on-windows
+          - script: >
+              python3 tests/compare_builds.py
+              "$(Pipeline.Workspace)/macos-built-on-linux/adhoc"
+              "$(Pipeline.Workspace)/macos-built-on-windows/adhoc"
+            displayName: Compare SHA-256 of every artifact built on both hosts
+          - script: |
+              set -euo pipefail
+              src="$(Pipeline.Workspace)/macos-built-on-linux/release"
+              mkdir -p "$(Build.ArtifactStagingDirectory)/release"
+              cp -a "$src/." "$(Build.ArtifactStagingDirectory)/release/"
+              ls -la "$(Build.ArtifactStagingDirectory)/release"
+              cat "$(Build.ArtifactStagingDirectory)/release/SHA256SUMS"
+            displayName: Assemble release
+          - publish: $(Build.ArtifactStagingDirectory)/release
+            artifact: macos-release
+            displayName: Publish release (executables, .pkg, .dmg, SHA256SUMS)
+
+  - ${{ if parameters.macAcceptance }}:
+    - stage: Acceptance
+      displayName: Consumer acceptance on macOS (opt-in)
+      dependsOn: Verify
+      jobs:
+        - job: Mac
+          displayName: Install, mount and run on a stock Mac
+          pool:
+            vmImage: macOS-15
+          steps:
+            - checkout: self
+              fetchDepth: 1
+            - download: current
+              artifact: macos-release
+            - script: bash tests/acceptance_macos.sh "$(Pipeline.Workspace)/macos-release" "$(Build.ArtifactStagingDirectory)/evidence"
+              displayName: Install the .pkg, mount the .dmg, run every binary
+            - publish: $(Build.ArtifactStagingDirectory)/evidence
+              artifact: macos-acceptance-evidence
+              displayName: Publish screenshots and logs
+              condition: always()

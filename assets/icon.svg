@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Lumen app icon. Apple's 1024 icon grid: an 824 pt rounded square inset 100 pt. -->
+  <defs>
+    <linearGradient id="body" x1="0.08" y1="0.05" x2="0.92" y2="0.97">
+      <stop offset="0" stop-color="#4D47ED"/>
+      <stop offset="0.52" stop-color="#8F40F0"/>
+      <stop offset="1" stop-color="#F24D94"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.60"/>
+      <stop offset="0.45" stop-color="#FFE9F6" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1E8FF"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#1B1240" flood-opacity="0.30"/>
+    </filter>
+    <filter id="starshadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3B0764" flood-opacity="0.30"/>
+    </filter>
+    <clipPath id="clip">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
+    </clipPath>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#body)" filter="url(#shadow)"/>
+  <g clip-path="url(#clip)">
+    <circle cx="512" cy="512" r="330" fill="url(#glow)"/>
+    <circle cx="860" cy="170" r="230" fill="#FFFFFF" fill-opacity="0.07"/>
+    <circle cx="150" cy="900" r="210" fill="#FFFFFF" fill-opacity="0.05"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#sheen)"/>
+  </g>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>
+
+  <g filter="url(#starshadow)" fill="url(#star)">
+    <path d="M512 262C539.5 434.5 589.5 484.5 762 512C589.5 539.5 539.5 589.5 512 762C484.5 589.5 434.5 539.5 262 512C434.5 484.5 484.5 434.5 512 262Z"/>
+    <path fill-opacity="0.92" d="M724 246C731.9 295.7 746.3 310.1 796 318C746.3 325.9 731.9 340.3 724 390C716.1 340.3 701.7 325.9 652 318C701.7 310.1 716.1 295.7 724 246Z"/>
+    <path fill-opacity="0.85" d="M318 670C323.1 701.7 332.3 710.9 364 716C332.3 721.1 323.1 730.3 318 762C312.9 730.3 303.7 721.1 272 716C303.7 710.9 312.9 701.7 318 670Z"/>
+  </g>
+</svg>

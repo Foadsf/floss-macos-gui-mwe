@@ -1,0 +1,4 @@
+# LF everywhere: Linux and Windows builds must see identical bytes
+* text=auto eol=lf
+*.png binary
+*.icns binary
