@@ -22,6 +22,10 @@ fi
 if [[ "$ref" == refs/tags/v* ]]; then
   tag="${ref#refs/tags/}"
   git push --quiet "$remote" "refs/tags/${tag}"
+  if gh release view "$tag" --repo "$GITHUB_REPO" >/dev/null 2>&1; then
+    echo "##[warning]github.com/${GITHUB_REPO} already has release ${tag}: left untouched (a release is never replaced)."
+    exit 0
+  fi
   notes="Built by Azure Pipelines run ${BUILD_BUILDNUMBER} on Linux and Windows agents only; \
 both hosts produced bit-identical files. No Mac, no Xcode, no Apple SDK.
 

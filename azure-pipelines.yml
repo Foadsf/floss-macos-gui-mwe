@@ -9,6 +9,8 @@
 #   Verify      Linux and Windows outputs are bit-for-bit identical -> release artifact
 #   Acceptance  (opt-in) a macOS agent plays the *customer's* Mac: installs the .pkg,
 #               mounts the .dmg, runs the app and takes screenshots. It never builds.
+#               With releaseTag set, only this stage runs, on the files of that published
+#               GitHub release: the exact bytes users download.
 
 name: $(Date:yyyyMMdd)$(Rev:.r)
 
@@ -31,6 +33,10 @@ parameters:
     displayName: "Sign with Developer ID and notarize (needs variable group 'apple-signing' and secure files)"
     type: boolean
     default: false
+  - name: releaseTag
+    displayName: "Acceptance only, no build: test the files of this published GitHub release (e.g. v1.0.0)"
+    type: string
+    default: none
 
 variables:
   - name: PYTHON_VERSION
@@ -41,80 +47,84 @@ variables:
     - group: apple-signing   # MACOS_APP_P12_PASSWORD, MACOS_INSTALLER_P12_PASSWORD (secrets)
 
 stages:
-  - stage: Build
-    displayName: Build on Linux and Windows
-    jobs:
-      - template: ci/build-job.yml
-        parameters:
-          name: Linux
-          vmImage: ubuntu-24.04
-          artifact: macos-built-on-linux
-          developerId: ${{ parameters.developerId }}
-      - template: ci/build-job.yml
-        parameters:
-          name: Windows
-          vmImage: windows-2025
-          artifact: macos-built-on-windows
-          developerId: false   # the Windows lane is the reproducibility witness; always ad-hoc
-
-  - stage: Verify
-    displayName: Reproducibility gate and release
-    dependsOn: Build
-    jobs:
-      - job: Compare
-        displayName: Linux and Windows builds are identical
-        pool:
-          vmImage: ubuntu-24.04
-        steps:
-          - checkout: self
-            fetchDepth: 1
-          - download: current
+  - ${{ if eq(parameters.releaseTag, 'none') }}:
+    - stage: Build
+      displayName: Build on Linux and Windows
+      jobs:
+        - template: ci/build-job.yml
+          parameters:
+            name: Linux
+            vmImage: ubuntu-24.04
             artifact: macos-built-on-linux
-          - download: current
+            developerId: ${{ parameters.developerId }}
+        - template: ci/build-job.yml
+          parameters:
+            name: Windows
+            vmImage: windows-2025
             artifact: macos-built-on-windows
-          - script: >
-              python3 tests/compare_builds.py
-              "$(Pipeline.Workspace)/macos-built-on-linux/adhoc"
-              "$(Pipeline.Workspace)/macos-built-on-windows/adhoc"
-            displayName: Compare SHA-256 of every artifact built on both hosts
-          - script: |
-              set -euo pipefail
-              src="$(Pipeline.Workspace)/macos-built-on-linux/release"
-              mkdir -p "$(Build.ArtifactStagingDirectory)/release"
-              cp -a "$src/." "$(Build.ArtifactStagingDirectory)/release/"
-              ls -la "$(Build.ArtifactStagingDirectory)/release"
-              cat "$(Build.ArtifactStagingDirectory)/release/SHA256SUMS"
-            displayName: Assemble release
-          - publish: $(Build.ArtifactStagingDirectory)/release
-            artifact: macos-release
-            displayName: Publish release (executables, .pkg, .dmg, SHA256SUMS)
+            developerId: false   # the Windows lane is the reproducibility witness; always ad-hoc
 
-  - stage: Publish
-    displayName: Mirror source and release to GitHub
-    dependsOn: Verify
-    condition: >
-      and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'),
-          or(eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-             startsWith(variables['Build.SourceBranch'], 'refs/tags/v')))
-    jobs:
-      - job: GitHub
-        displayName: Push to github.com/${{ variables.GITHUB_REPO }}
-        pool:
-          vmImage: ubuntu-24.04
-        steps:
-          - checkout: self
-            fetchDepth: 0
-          - download: current
-            artifact: macos-release
-          - script: bash ci/publish_github.sh "$(Pipeline.Workspace)/macos-release"
-            displayName: Mirror main, and on a v* tag create the GitHub release
-            env:
-              GH_TOKEN: $(GITHUB_MIRROR_TOKEN)   # secret pipeline variable; the stage skips itself without it
+    - stage: Verify
+      displayName: Reproducibility gate and release
+      dependsOn: Build
+      jobs:
+        - job: Compare
+          displayName: Linux and Windows builds are identical
+          pool:
+            vmImage: ubuntu-24.04
+          steps:
+            - checkout: self
+              fetchDepth: 1
+            - download: current
+              artifact: macos-built-on-linux
+            - download: current
+              artifact: macos-built-on-windows
+            - script: >
+                python3 tests/compare_builds.py
+                "$(Pipeline.Workspace)/macos-built-on-linux/adhoc"
+                "$(Pipeline.Workspace)/macos-built-on-windows/adhoc"
+              displayName: Compare SHA-256 of every artifact built on both hosts
+            - script: |
+                set -euo pipefail
+                src="$(Pipeline.Workspace)/macos-built-on-linux/release"
+                mkdir -p "$(Build.ArtifactStagingDirectory)/release"
+                cp -a "$src/." "$(Build.ArtifactStagingDirectory)/release/"
+                ls -la "$(Build.ArtifactStagingDirectory)/release"
+                cat "$(Build.ArtifactStagingDirectory)/release/SHA256SUMS"
+              displayName: Assemble release
+            - publish: $(Build.ArtifactStagingDirectory)/release
+              artifact: macos-release
+              displayName: Publish release (executables, .pkg, .dmg, SHA256SUMS)
 
-  - ${{ if parameters.macAcceptance }}:
+    - stage: Publish
+      displayName: Mirror source and release to GitHub
+      dependsOn: Verify
+      condition: >
+        and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'),
+            or(eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+               startsWith(variables['Build.SourceBranch'], 'refs/tags/v')))
+      jobs:
+        - job: GitHub
+          displayName: Push to github.com/${{ variables.GITHUB_REPO }}
+          pool:
+            vmImage: ubuntu-24.04
+          steps:
+            - checkout: self
+              fetchDepth: 0
+            - download: current
+              artifact: macos-release
+            - script: bash ci/publish_github.sh "$(Pipeline.Workspace)/macos-release"
+              displayName: Mirror main, and on a v* tag create the GitHub release
+              env:
+                GH_TOKEN: $(GITHUB_MIRROR_TOKEN)   # secret pipeline variable; the stage skips itself without it
+
+  - ${{ if or(parameters.macAcceptance, ne(parameters.releaseTag, 'none')) }}:
     - stage: Acceptance
       displayName: Consumer acceptance on macOS (opt-in)
-      dependsOn: Verify
+      ${{ if eq(parameters.releaseTag, 'none') }}:
+        dependsOn: Verify
+      ${{ else }}:
+        dependsOn: []
       jobs:
         - job: Mac
           displayName: Install, mount and run on a stock Mac
@@ -123,11 +133,25 @@ stages:
           steps:
             - checkout: self
               fetchDepth: 1
-            - download: current
-              artifact: macos-release
+            - ${{ if eq(parameters.releaseTag, 'none') }}:
+              - download: current
+                artifact: macos-release
+            - ${{ else }}:
+              - script: |
+                  set -euo pipefail
+                  dir="$(Pipeline.Workspace)/macos-release"
+                  base="https://github.com/$(GITHUB_REPO)/releases/download/${{ parameters.releaseTag }}"
+                  mkdir -p "$dir"
+                  curl -fsSL --retry 3 -o "$dir/SHA256SUMS" "$base/SHA256SUMS"
+                  for f in $(awk '{sub(/^\*/, "", $2); print $2}' "$dir/SHA256SUMS"); do
+                    curl -fsSL --retry 3 -o "$dir/$f" "$base/$f"
+                  done
+                  ls -la "$dir"
+                displayName: Download the published GitHub release ${{ parameters.releaseTag }}
             - script: bash tests/acceptance_macos.sh "$(Pipeline.Workspace)/macos-release" "$(Build.ArtifactStagingDirectory)/evidence"
               displayName: Install the .pkg, mount the .dmg, run every binary
             - publish: $(Build.ArtifactStagingDirectory)/evidence
               artifact: macos-acceptance-evidence
               displayName: Publish screenshots and logs
               condition: always()
+
